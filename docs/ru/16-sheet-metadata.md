@@ -86,6 +86,10 @@ $sheet->skipHiddenRows(false);
 сохраняет исходные номера строк Excel. Если запрошены ключи из заголовков, их задаёт первая
 видимая строка области чтения.
 
+`getRowAttributes()` и `getAllRowAttributes()` читают атрибуты строк всего листа независимо
+от области чтения и фильтра строк. `getColumnAttributes()` возвращает атрибуты для каждой
+колонки в объявленном диапазоне.
+
 ## Защита листа и книги
 
 Метод `getProtection()` у листа и книги OOXML возвращает атрибуты из `sheetProtection` и
@@ -225,3 +229,4 @@ Array
 
 * [Стили ячеек](14-cell-styles.md)
 * [Полный справочник API — Class Sheet](../92-api-class-sheet.md)
+* [Защита книги в справочнике API](../96-api-class-xlsx-book.md#getprotection)

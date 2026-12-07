@@ -86,6 +86,10 @@ Hidden rows are included by default. When skipping is enabled, the default keys 
 the original Excel row numbers. If you request header keys, the first visible row in the
 read area supplies them.
 
+`getRowAttributes()` and `getAllRowAttributes()` read the whole sheet regardless of the
+current read area and row filter. `getColumnAttributes()` works for every column covered
+by a declared range.
+
 ## Sheet and Workbook Protection
 
 Use `getProtection()` on an OOXML sheet or workbook to read the attributes stored in
@@ -225,3 +229,4 @@ IMPORTANT: these methods are slower than methods using the ```dimension``` prope
 
 * [Cell Styles](14-cell-styles.md)
 * [Full API Reference — Class Sheet](92-api-class-sheet.md)
+* [Workbook protection in the API reference](96-api-class-xlsx-book.md#getprotection)

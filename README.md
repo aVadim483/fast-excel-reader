@@ -34,6 +34,7 @@ memory usage.
 * Supports auto formatter and custom formatter of datetime values
 * The library can define and extract images from XLSX files
 * The library can read styling options of cells - formatting patterns, colors, borders, fonts, etc.
+* Detects hidden rows and columns, reads sheet and workbook protection, and can skip hidden rows during imports. See [Sheet Metadata](docs/16-sheet-metadata.md#hidden-rows-and-columns).
 
 ### XLS format support
 
@@ -120,6 +121,7 @@ iterator throw an exception. Caller-owned input streams remain open.
 | Styles / images | Yes | Format limitations | Not in initial reader | No |
 | Formula text / cached results | Read / read | Supported subset / read | No / read | Plain text |
 | Hyperlinks / document properties | Yes | Not exposed | Not exposed | No |
+| Row and column visibility / sheet and workbook protection | Yes | Not exposed | Not exposed | N/A |
 | Encoding | XML | BIFF/codepage | XML | Automatic or explicit |
 
 `readRows()` collects the result in memory; use `nextRow()` for large imports.
@@ -142,7 +144,7 @@ openString() and openStream() copy input to disk. Call close() to remove their o
 * [Cell Value Types & Date Formatter](docs/13-dates-and-types.md)
 * [Cell Styles](docs/14-cell-styles.md) — read complete style info of cells
 * [Images](docs/15-images.md) — extract images from XLSX
-* [Sheet Metadata](docs/16-sheet-metadata.md) — data validation, column widths, row heights, freeze pane, tab color, merged cells, dimensions
+* [Sheet Metadata](docs/16-sheet-metadata.md) — hidden rows and columns, protection, data validation, dimensions, and other sheet attributes
 * [CSV Parsing](docs/20-csv.md) — reading CSV files
 * [XLS (Excel 97-2003)](docs/21-xls.md) — reading legacy XLS workbooks
 
@@ -151,6 +153,7 @@ openString() and openStream() copy input to disk. Call close() to remove their o
 * [API Reference](docs/90-api-reference.md)
   * [Class Excel](docs/91-api-class-excel.md)
   * [Class Sheet](docs/92-api-class-sheet.md)
+  * [Class Xlsx\XlsxBook](docs/96-api-class-xlsx-book.md)
   * [Class Csv\CsvReader](docs/94-api-class-csv-reader.md)
   * [Class Csv\CsvOptions](docs/95-api-class-csv-options.md)
 
