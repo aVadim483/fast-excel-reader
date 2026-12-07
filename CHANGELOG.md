@@ -10,6 +10,19 @@ All notable changes to this project are documented in this file.
 This file starts at version 3.2.0; for earlier history see the
 [releases page](https://github.com/aVadim483/fast-excel-reader/releases).
 
+## 5.1.0 (unreleased)
+
+### Added
+
+* `isRowHidden()` and `isColumnHidden()` for OOXML sheets, including column ranges
+  and default row visibility. `skipHiddenRows()` optionally filters rows during reads.
+* `getProtection()` and `isProtected()` on OOXML sheets and workbooks.
+
+### Fixed
+
+* OOXML row attributes are read independently for each sheet, including rows outside
+  the current read area. Column attribute lookup resolves the entire declared range.
+
 ## 5.0.0 — 2026-11-13
 
 ### Added

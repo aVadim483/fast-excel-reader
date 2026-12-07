@@ -438,6 +438,20 @@ class Reader extends \XMLReader implements InterfaceXmlReader
         return false;
     }
 
+    /** @internal Read the current element's attributes and leave the cursor on the element. */
+    public function attributes(): array
+    {
+        $attributes = [];
+        if ($this->moveToFirstAttribute()) {
+            do {
+                $attributes[$this->name] = $this->value;
+            } while ($this->moveToNextAttribute());
+            $this->moveToElement();
+        }
+
+        return $attributes;
+    }
+
     public function validate()
     {
         $this->setParserProperty(self::VALIDATE, true);

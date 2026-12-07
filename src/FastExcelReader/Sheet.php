@@ -66,6 +66,12 @@ class Sheet extends AbstractSheet
 
     protected ?array $tabProperties = null;
 
+    private ?array $rowAttributes = null;
+    private ?array $rowVisibilityOverrides = null;
+    private bool $rowsHiddenByDefault = false;
+    private bool $skipHiddenRows = false;
+    private ?array $protection = null;
+
     /**
      * @param string $sheetName
      * @param string $sheetId
@@ -480,6 +486,15 @@ class Sheet extends AbstractSheet
         $xmlReader = null;
     }
 
+    private function openMetadataReader(): InterfaceXmlReader
+    {
+        $this->excel->assertOpen();
+        $xmlReader = $this->excel::createReader($this->zipFilename);
+        $xmlReader->openZip($this->pathInZip);
+
+        return $xmlReader;
+    }
+
     protected function _readHeader()
     {
         if (!isset($this->dimension['range'])) {
@@ -500,18 +515,13 @@ class Sheet extends AbstractSheet
                 if ($xmlReader->nodeType === \XMLReader::ELEMENT && $xmlReader->name === 'sheetView') {
                     $this->active = (int)$xmlReader->getAttribute('tabSelected');
                 }
-                if ($xmlReader->nodeType === \XMLReader::ELEMENT && $xmlReader->name === 'col') {
-                    if ($xmlReader->hasAttributes) {
-                        $colAttributes = [];
-                        while ($xmlReader->moveToNextAttribute()) {
-                            $colAttributes[$xmlReader->name] = $xmlReader->value;
-                        }
-                        $this->cols[] = $colAttributes;
-                        $xmlReader->moveToElement();
-                    }
-
+                if ($xmlReader->nodeType === \XMLReader::ELEMENT && $xmlReader->depth === 1 && $xmlReader->localName === 'sheetFormatPr') {
+                    $this->rowsHiddenByDefault = in_array($xmlReader->getAttribute('zeroHeight'), ['1', 'true'], true);
                 }
-                if ($xmlReader->name === 'sheetData') {
+                if ($xmlReader->nodeType === \XMLReader::ELEMENT && $xmlReader->localName === 'col' && $xmlReader->hasAttributes) {
+                    $this->cols[] = $xmlReader->attributes();
+                }
+                if ($xmlReader->localName === 'sheetData') {
                     break;
                 }
             }
@@ -522,28 +532,66 @@ class Sheet extends AbstractSheet
 
     protected function _readBottom()
     {
-        if ($this->mergedCells === null) {
-            //$xmlReader = $this->getReader();
-            //$xmlReader->openZip($this->pathInZip);
-            $xmlReader = $this->xmlReaderOpenZip($this->pathInZip);
-            while ($xmlReader->read()) {
-                if ($xmlReader->nodeType === \XMLReader::END_ELEMENT && $xmlReader->name === 'sheetData') {
-                    break;
-                }
-            }
-            $this->mergedCells = [];
-            while ($xmlReader->read()) {
-                if ($xmlReader->nodeType === \XMLReader::ELEMENT && $xmlReader->name === 'mergeCell') {
-                    $ref = (string)$xmlReader->getAttribute('ref');
-                    if ($ref) {
-                        $arr = Helper::rangeArray($ref);
-                        $this->mergedCells[$arr['min_cell']] = $ref;
+        $xmlReader = $this->openMetadataReader();
+        $mergedCells = [];
+        $protection = [];
+        try {
+            $hasNode = $xmlReader->read();
+            while ($hasNode) {
+                if ($xmlReader->nodeType === \XMLReader::ELEMENT) {
+                    if ($xmlReader->depth === 1 && $xmlReader->localName === 'sheetData') {
+                        $hasNode = $xmlReader->next();
+                        continue;
+                    }
+                    if ($xmlReader->depth === 1 && $xmlReader->localName === 'sheetProtection') {
+                        $protection = $xmlReader->attributes();
+                    }
+                    elseif ($xmlReader->localName === 'mergeCell') {
+                        $ref = (string)$xmlReader->getAttribute('ref');
+                        if ($ref) {
+                            $arr = Helper::rangeArray($ref);
+                            $mergedCells[$arr['min_cell']] = $ref;
+                        }
                     }
                 }
+                $hasNode = $xmlReader->read();
             }
-            //$xmlReader->close();
-            $this->xmlReaderClose($xmlReader);;
         }
+        finally {
+            $xmlReader->close();
+        }
+
+        $this->mergedCells = $mergedCells;
+        $this->protection = $protection;
+    }
+
+    /**
+     * Get the sheet protection attributes as stored in the OOXML file.
+     *
+     * Returns an associative array of strings, or an empty array when no attributes are stored.
+     *
+     * The first call reads through the sheet XML and caches the result.
+     *
+     * @return array
+     */
+    public function getProtection(): array
+    {
+        $this->excel->assertOpen();
+        if ($this->protection === null) {
+            $this->_readBottom();
+        }
+
+        return $this->protection ?? [];
+    }
+
+    /**
+     * Return true if sheet protection is enabled by the sheet flag.
+     *
+     * @return bool
+     */
+    public function isProtected(): bool
+    {
+        return in_array($this->getProtection()['sheet'] ?? null, ['1', 'true'], true);
     }
 
 
@@ -897,6 +945,7 @@ class Sheet extends AbstractSheet
      */
     public function getAllColAttributes(): array
     {
+        $this->_readHeader();
         $result = [];
         if ($this->cols) {
             foreach ($this->cols as $colAttributes) {
@@ -930,17 +979,16 @@ class Sheet extends AbstractSheet
      */
     public function getAllRowAttributes(): array
     {
-        static $rows = null;
-
-        if ($rows === null) {
+        if ($this->rowAttributes === null) {
             $rows = [];
-            $this->reset();
-            foreach ($this->nextRow([], Excel::RESULT_MODE_ROW) as $row => $rowData) {
-                $rows[$row] = $rowData['__row'];
+            foreach ($this->rowElements() as $row => $xmlReader) {
+                $rows[$row] = $xmlReader->attributes();
             }
+            $this->rowAttributes = $rows;
+            $this->rowVisibilityOverrides = null;
         }
 
-        return $rows;
+        return $this->rowAttributes;
     }
 
     /**
@@ -955,6 +1003,83 @@ class Sheet extends AbstractSheet
         $allAttributes = $this->getAllRowAttributes();
 
         return $allAttributes[$row] ?? [];
+    }
+
+    /**
+     * Return true if the given one-based row is hidden.
+     *
+     * The first lookup scans the row tags and accounts for the sheet's default visibility.
+     *
+     * @param int $row
+     * @return bool
+     */
+    public function isRowHidden(int $row): bool
+    {
+        $this->excel->assertOpen();
+        if ($row < 1 || $row > Helper::EXCEL_2007_MAX_ROW) {
+            return false;
+        }
+
+        $this->_readHeader();
+        if ($this->rowAttributes !== null) {
+            return isset($this->rowAttributes[$row])
+                ? in_array($this->rowAttributes[$row]['hidden'] ?? null, ['1', 'true'], true)
+                : $this->rowsHiddenByDefault;
+        }
+        if ($this->rowVisibilityOverrides === null) {
+            $overrides = [];
+            foreach ($this->rowElements() as $rowNumber => $xmlReader) {
+                $hidden = in_array($xmlReader->getAttribute('hidden'), ['1', 'true'], true);
+                if ($hidden !== $this->rowsHiddenByDefault) {
+                    $overrides[$rowNumber] = true;
+                }
+            }
+            $this->rowVisibilityOverrides = $overrides;
+        }
+
+        return $this->rowsHiddenByDefault !== isset($this->rowVisibilityOverrides[$row]);
+    }
+
+    private function rowElements(): \Generator
+    {
+        $xmlReader = $this->openMetadataReader();
+        try {
+            while ($xmlReader->read()) {
+                if ($xmlReader->nodeType === \XMLReader::ELEMENT && $xmlReader->depth === 1 && $xmlReader->localName === 'sheetData') {
+                    if ($xmlReader->isEmptyElement) {
+                        return;
+                    }
+                    $row = 0;
+                    $hasNode = $xmlReader->read();
+                    while ($hasNode && $xmlReader->depth > 1) {
+                        if ($xmlReader->nodeType === \XMLReader::ELEMENT && $xmlReader->localName === 'row') {
+                            $row = (int)$xmlReader->getAttribute('r') ?: $row + 1;
+                            yield $row => $xmlReader;
+                        }
+                        $hasNode = $xmlReader->next();
+                    }
+                    return;
+                }
+            }
+        }
+        finally {
+            $xmlReader->close();
+        }
+    }
+
+    /**
+     * Skip hidden rows during subsequent reads on this sheet.
+     *
+     * Original row numbers are preserved in the default key mode. The option is off by default.
+     *
+     * @param bool $skip
+     * @return self
+     */
+    public function skipHiddenRows(bool $skip = true): self
+    {
+        $this->skipHiddenRows = $skip;
+
+        return $this;
     }
 
     /**
@@ -1032,6 +1157,8 @@ class Sheet extends AbstractSheet
         $rowNum = 0;
         $rowCnt = -1;
         $cells = [];
+        $skipHiddenRows = $this->skipHiddenRows;
+        $skipRow = false;
 
         // readNodeFunc hands raw DOM nodes to user callbacks, which is what expand() is for;
         // everything else can take the streaming path of _cellValueFast()
@@ -1053,7 +1180,7 @@ class Sheet extends AbstractSheet
                     ($this->readNodeFunc[$xmlReader->name])($xmlReader->expand());
                 }
 
-                if ($xmlReader->nodeType === \XMLReader::END_ELEMENT && $xmlReader->name === 'row') {
+                if (!$skipRow && $xmlReader->nodeType === \XMLReader::END_ELEMENT && $xmlReader->name === 'row') {
                     if ($rowNum >= $readArea['row_min'] && $rowNum <= $readArea['row_max']) {
                         yield $rowNum => [
                             'cells' => $cells,
@@ -1068,11 +1195,12 @@ class Sheet extends AbstractSheet
                 if ($xmlReader->nodeType === \XMLReader::ELEMENT) {
                     if ($xmlReader->name === 'row') { // <row ...> - tag row begins
                         $rowNum = (int)$xmlReader->getAttribute('r');
+                        $skipRow = $skipHiddenRows && in_array($xmlReader->getAttribute('hidden'), ['1', 'true'], true);
 
                         if ($rowNum > $readArea['row_max']) {
                             break;
                         }
-                        if ($rowNum < $readArea['row_min']) {
+                        if ($skipRow || $rowNum < $readArea['row_min']) {
                             continue;
                         }
                         $cells = [];
@@ -1087,7 +1215,7 @@ class Sheet extends AbstractSheet
                         }
                     } // <row ...> - tag row end
 
-                    elseif ($xmlReader->name === 'c') { // <c ...> - tag cell begins
+                    elseif (!$skipRow && $xmlReader->name === 'c') { // <c ...> - tag cell begins
                         $addr = $xmlReader->getAttribute('r');
                         // splitting "AB12" by hand rather than by preg_match(): this runs once
                         // per cell, and a regex here costs more than the whole address check
@@ -1965,15 +2093,34 @@ class Sheet extends AbstractSheet
      */
     public function getColumnAttributes($col)
     {
-        $allAttributes = $this->getAllColAttributes();
-        if (is_numeric($col)) {
-            $col = Helper::colLetter($col);
-        }
-        else {
-            $col = strtoupper($col);
+        $this->_readHeader();
+        $col = is_numeric($col) ? (int)$col : (ctype_alpha($col) ? Helper::colNumber($col) : 0);
+        if ($col < 1 || $col > Helper::EXCEL_2007_MAX_COL) {
+            return [];
         }
 
-        return $allAttributes[$col] ?? [];
+        $attributes = [];
+        foreach ($this->cols ?? [] as $range) {
+            $min = (int)($range['min'] ?? 0);
+            if ($min > 0 && $min <= $col && $col <= (int)($range['max'] ?? $min)) {
+                $attributes = $range;
+            }
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * Return true if the given column is hidden, including within a column range.
+     *
+     * @param int|string $col One-based column number or column letters.
+     * @return bool
+     */
+    public function isColumnHidden($col): bool
+    {
+        $this->excel->assertOpen();
+
+        return in_array($this->getColumnAttributes($col)['hidden'] ?? null, ['1', 'true'], true);
     }
 
     /**

@@ -113,6 +113,8 @@ class XlsxBook extends AbstractBook
 
     protected ?array $properties = null;
 
+    private array $protection = [];
+
     /** docProps/core.xml element localName => normalised property key */
     protected const CORE_PROPS_MAP = [
         'creator' => 'creator',
@@ -203,9 +205,7 @@ class XlsxBook extends AbstractBook
             }
             $this->xmlReader->close();
 
-            if (isset($this->relations['worksheet'])) {
-                $this->_loadSheets();
-            }
+            $this->_loadSheets();
 
             if (isset($this->relations['sharedStrings'])) {
                 $innerFile = $this->checkInnerFile(reset($this->relations['sharedStrings']));
@@ -273,6 +273,9 @@ class XlsxBook extends AbstractBook
                         $this->date1904 = true;
                     }
                 }
+                elseif ($this->xmlReader->depth === 1 && $this->xmlReader->localName === 'workbookProtection') {
+                    $this->protection = $this->xmlReader->attributes();
+                }
                 elseif ($xmlReaderName === 'sheet' || $xmlReaderName === 'x:sheet') {
                     $rId = $this->xmlReader->getAttribute('r:id');
                     $sheetId = $this->xmlReader->getAttribute('sheetId');
@@ -298,6 +301,37 @@ class XlsxBook extends AbstractBook
             }
         }
         $this->xmlReader->close();
+    }
+
+    /**
+     * Get the workbook protection attributes as stored in the OOXML file.
+     *
+     * Returns an associative array of strings, or an empty array when no attributes are stored.
+     *
+     * @return array
+     */
+    public function getProtection(): array
+    {
+        $this->assertOpen();
+
+        return $this->protection;
+    }
+
+    /**
+     * Return true if the workbook locks its structure, windows or revisions.
+     *
+     * @return bool
+     */
+    public function isProtected(): bool
+    {
+        $protection = $this->getProtection();
+        foreach (['lockStructure', 'lockWindows', 'lockRevision'] as $flag) {
+            if (in_array($protection[$flag] ?? null, ['1', 'true'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

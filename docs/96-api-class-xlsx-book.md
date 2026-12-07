@@ -24,6 +24,7 @@
 * [getFormatPattern()](#getformatpattern) – Get format pattern by style index
 * [getImageList()](#getimagelist) – Get the list of images from the workbook
 * [getProperties()](#getproperties) – Get the document properties of the workbook
+* [getProtection()](#getprotection) – Get the workbook protection attributes as stored in the OOXML file.
 * [getSheet()](#getsheet) – Get sheet object by name and optionally set read area and options
 * [getSheetById()](#getsheetbyid) – Returns a sheet by ID
 * [getSheetNames()](#getsheetnames) – Get names array of all sheets
@@ -33,6 +34,7 @@
 * [hiddenSheets()](#hiddensheets) – Array of hidden sheets only
 * [innerFileList()](#innerfilelist) – Get list of inner files in XLSX
 * [isClosed()](#isclosed)
+* [isProtected()](#isprotected) – Return true if the workbook locks its structure, windows or revisions.
 * [mediaImageFiles()](#mediaimagefiles) – Get list of media image files in the workbook
 * [metadataImage()](#metadataimage) – Get image file name from metadata by index
 * [readCallback()](#readcallback) – Reads cell values and passes them to a callback function
@@ -407,6 +409,23 @@ _None_
 
 ---
 
+## getProtection()
+
+---
+
+```php
+public function getProtection(): array
+```
+_Get the workbook protection attributes as stored in the OOXML file._
+
+_Returns an associative array of strings, or an empty array when no attributes are stored._
+
+### Parameters
+
+_None_
+
+---
+
 ## getSheet()
 
 ---
@@ -541,6 +560,21 @@ _None_
 public function isClosed(): bool
 ```
 
+
+### Parameters
+
+_None_
+
+---
+
+## isProtected()
+
+---
+
+```php
+public function isProtected(): bool
+```
+_Return true if the workbook locks its structure, windows or revisions._
 
 ### Parameters
 

@@ -5,6 +5,8 @@
 * [Retrieve data validation rules](#retrieve-data-validation-rules)
 * [Column Widths](#column-widths)
 * [Row Heights](#row-heights)
+* [Hidden Rows and Columns](#hidden-rows-and-columns)
+* [Sheet and Workbook Protection](#sheet-and-workbook-protection)
 * [Freeze Pane Info](#freeze-pane-info)
 * [Tab Color Info](#tab-color-info)
 * [Info about merged cells](#info-about-merged-cells)
@@ -61,6 +63,46 @@ $rowHeight = $sheet->getRowHeight(1);
 
 echo $rowHeight; // Example: 15
 ```
+
+## Hidden Rows and Columns
+
+For XLSX, XLSM, XLTX and XLTM, `isRowHidden()` uses the physical one-based row number.
+`isColumnHidden()` accepts a one-based column number or column letters and checks the whole
+column range declared in the file. The first row lookup scans the row tags and accounts for
+the default visibility of rows absent from the file.
+
+```php
+$book = Excel::openXlsx($file);
+$sheet = $book->sheet();
+
+$rowHidden = $sheet->isRowHidden(12);
+$columnHidden = $sheet->isColumnHidden('C');
+
+$rows = $sheet->skipHiddenRows()->readRows();
+$sheet->skipHiddenRows(false);
+```
+
+Hidden rows are included by default. When skipping is enabled, the default keys preserve
+the original Excel row numbers. If you request header keys, the first visible row in the
+read area supplies them.
+
+## Sheet and Workbook Protection
+
+Use `getProtection()` on an OOXML sheet or workbook to read the attributes stored in
+`sheetProtection` or `workbookProtection`. Values are returned as strings. If the file stores
+no protection attributes, the method returns an empty array.
+
+```php
+$sheetProtected = $sheet->isProtected();
+$sheetProtection = $sheet->getProtection();
+$bookProtected = $book->isProtected();
+$bookProtection = $book->getProtection();
+```
+
+On a sheet, `isProtected()` checks the `sheet` flag. On a workbook, it checks
+`lockStructure`, `lockWindows` and `lockRevision` and returns true if any is enabled.
+The first sheet protection lookup streams through the worksheet XML and caches the result
+along with merged cells.
 
 ## Freeze Pane Info
 Retrieve the freeze pane info for a sheet:

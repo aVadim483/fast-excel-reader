@@ -34,6 +34,7 @@
 * [getImageMimeType()](#getimagemimetype) – Get image MIME type
 * [getImageName()](#getimagename) – Get image name
 * [getMergedCells()](#getmergedcells) – Get merged cells. Returns an array [min_cell => range]
+* [getProtection()](#getprotection) – Get the sheet protection attributes as stored in the OOXML file.
 * [getReadRowNum()](#getreadrownum) – Get the number of the last row read
 * [getRowAttributes()](#getrowattributes) – Get row attributes (height, style, etc)
 * [getRowHeight()](#getrowheight) – Get height of the row
@@ -45,9 +46,12 @@
 * [id()](#id) – Get sheet ID
 * [imageEntryFullPath()](#imageentryfullpath) – Get full path to the image in the ZIP archive
 * [isActive()](#isactive) – Returns true if the sheet is active
+* [isColumnHidden()](#iscolumnhidden) – Return true if the given column is hidden, including within a column range.
 * [isHidden()](#ishidden) – Returns true if the sheet is hidden
 * [isMerged()](#ismerged) – Returns true if the cell is merged
 * [isName()](#isname) – Case-insensitive name checking
+* [isProtected()](#isprotected) – Return true if sheet protection is enabled by the sheet flag.
+* [isRowHidden()](#isrowhidden) – Return true if the given one-based row is hidden.
 * [isVisible()](#isvisible) – Returns true if the sheet is visible
 * [maxActualColumn()](#maxactualcolumn) – Get the last actual column letter
 * [maxActualRow()](#maxactualrow) – Get the last actual row number
@@ -91,6 +95,7 @@
 * [setReadArea()](#setreadarea) – Set top left and right bottom of read area
 * [setReadAreaColumns()](#setreadareacolumns) – setReadArea('C:AZ') - set left and right columns of read area
 * [setState()](#setstate) – Set sheet state (visible, hidden, veryHidden)
+* [skipHiddenRows()](#skiphiddenrows) – Skip hidden rows during subsequent reads on this sheet.
 * [stat()](#stat) – Returns statistics of the sheet: rows, columns and cell counts
 * [state()](#state) – Get sheet state
 * [withHeader()](#withheader) – Enables header mode
@@ -599,6 +604,25 @@ _None_
 
 ---
 
+## getProtection()
+
+---
+
+```php
+public function getProtection(): array
+```
+_Get the sheet protection attributes as stored in the OOXML file._
+
+_Returns an associative array of strings, or an empty array when no attributes are stored._
+
+_The first call reads through the sheet XML and caches the result._
+
+### Parameters
+
+_None_
+
+---
+
 ## getReadRowNum()
 
 ---
@@ -765,6 +789,21 @@ _None_
 
 ---
 
+## isColumnHidden()
+
+---
+
+```php
+public function isColumnHidden($col): bool
+```
+_Return true if the given column is hidden, including within a column range._
+
+### Parameters
+
+* `int|string $col` – One-based column number or column letters.
+
+---
+
 ## isHidden()
 
 ---
@@ -807,6 +846,38 @@ _Case-insensitive name checking_
 ### Parameters
 
 * `string $name`
+
+---
+
+## isProtected()
+
+---
+
+```php
+public function isProtected(): bool
+```
+_Return true if sheet protection is enabled by the sheet flag._
+
+### Parameters
+
+_None_
+
+---
+
+## isRowHidden()
+
+---
+
+```php
+public function isRowHidden(int $row): bool
+```
+_Return true if the given one-based row is hidden._
+
+_The first lookup scans the row tags and accounts for the sheet's default visibility._
+
+### Parameters
+
+* `int $row`
 
 ---
 
@@ -1539,6 +1610,23 @@ _Set sheet state (visible, hidden, veryHidden)_
 ### Parameters
 
 * `string $state`
+
+---
+
+## skipHiddenRows()
+
+---
+
+```php
+public function skipHiddenRows(bool $skip = true): self
+```
+_Skip hidden rows during subsequent reads on this sheet._
+
+_Original row numbers are preserved in the default key mode. The option is off by default._
+
+### Parameters
+
+* `bool $skip`
 
 ---
 
