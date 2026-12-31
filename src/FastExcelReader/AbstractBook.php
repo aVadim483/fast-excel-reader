@@ -276,9 +276,13 @@ abstract class AbstractBook implements InterfaceBookReader
         if ($pattern) {
             // Only the format codes count: quoted or escaped text ('0.00" mm"'), padding and
             // fill characters, colours, conditions and currency tags are not date parts
-            $codes = preg_replace('/"[^"]*"?|\\\\[a-z_*"]|[_*].|\[(?!(?:h+|m+|s+)])[^\]]*]/i', '', $pattern);
-            if (preg_match('/^\[\$-[0-9A-F]{3,4}].+/', $pattern) && !preg_match('/[0#?]|General/', $codes)) {
-                return true;
+            $codes = preg_replace('/"[^"]*"?|\\\\[a-z_*";0#?]|[_*].|\[(?!(?:h+|m+|s+)])[^\]]*]/i', '', $pattern);
+            if (preg_match('/^\[\$-[0-9A-F]{3,4}].+/', $pattern)) {
+                // Numeric placeholders for negatives or zero do not affect the positive date section.
+                $firstSection = explode(';', $codes, 2)[0];
+                if (!preg_match('/[0#?]|General/i', $firstSection)) {
+                    return true;
+                }
             }
             return (bool)preg_match('/yy|mm|dd|h|MM|ss|[\/\.][dm](;.+)?/', $codes);
         }
