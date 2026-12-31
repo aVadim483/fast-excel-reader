@@ -274,10 +274,13 @@ abstract class AbstractBook implements InterfaceBookReader
             return true;
         }
         if ($pattern) {
-            if (preg_match('/^\[\$-[0-9A-F]{3,4}].+/', $pattern)) {
+            // Only the format codes count: quoted or escaped text ('0.00" mm"'), padding and
+            // fill characters, colours, conditions and currency tags are not date parts
+            $codes = preg_replace('/"[^"]*"?|\\\\[a-z_*"]|[_*].|\[(?!(?:h+|m+|s+)])[^\]]*]/i', '', $pattern);
+            if (preg_match('/^\[\$-[0-9A-F]{3,4}].+/', $pattern) && !preg_match('/[0#?]|General/', $codes)) {
                 return true;
             }
-            return (bool)preg_match('/yy|mm|dd|h|MM|ss|[\/\.][dm](;.+)?/', $pattern);
+            return (bool)preg_match('/yy|mm|dd|h|MM|ss|[\/\.][dm](;.+)?/', $codes);
         }
 
         return false;

@@ -146,4 +146,43 @@ final class BuiltinDateFormatTest extends GuardTestCase
         // and an id used without a declaration still means the builtin format
         $this->assertSame('date', $cells['C2']['t']);
     }
+
+    /**
+     * Text in a number format is not a date part: '0.00" mm"' shows 12.50 mm.
+     *
+     * @dataProvider formatCodes
+     *
+     * @return void
+     */
+    public function testTextInAFormatCodeDoesNotMakeItADate(string $formatCode, string $type): void
+    {
+        $file = XlsxBuilder::withRows([2 => ['A' => 12.5]])
+            ->withNumberFormats([164 => $formatCode])
+            ->withCellFormats(['A2' => 164])
+            ->build();
+
+        $cell = Excel::open($file)->sheet()->readCells(true)['A2'];
+
+        $this->assertSame($type, $cell['t']);
+        if ($type === 'number') {
+            $this->assertSame(12.5, $cell['v']);
+        }
+    }
+
+    public static function formatCodes(): array
+    {
+        return [
+            'quoted unit' => ['0.00" mm"', 'number'],
+            'quoted millions' => ['#,##0.0,,"MM"', 'number'],
+            'escaped unit' => ['0.0\ \h', 'number'],
+            'currency tag' => ['#,##0.00\ [$Dhs-3801]', 'number'],
+            'locale tag' => ['[$-409]#,##0.00', 'number'],
+            'colour' => ['[White]0.00', 'number'],
+            'date with quoted text' => ['d" de "mmmm" de "yyyy', 'date'],
+            'date with escaped underscores' => ['d\_mm\_yyyy', 'date'],
+            'date with locale tag' => ['[$-409]d;@', 'date'],
+            'japanese era date' => ['[$-411]ggge"年"m"月"d"日"', 'date'],
+            'elapsed hours' => ['[h]:mm', 'date'],
+        ];
+    }
 }
