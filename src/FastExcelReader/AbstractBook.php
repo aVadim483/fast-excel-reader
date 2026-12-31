@@ -340,6 +340,12 @@ abstract class AbstractBook implements InterfaceBookReader
      */
     public function timestamp($excelDateTime): int
     {
+        return $this->tryTimestamp($excelDateTime) ?? 0;
+    }
+
+    /** @internal Cell readers must distinguish the Unix epoch from an invalid date. */
+    public function tryTimestamp($excelDateTime): ?int
+    {
         $excelDateTime = trim($excelDateTime);
         if (is_numeric($excelDateTime)) {
             $d = floor($excelDateTime);
@@ -353,6 +359,10 @@ abstract class AbstractBook implements InterfaceBookReader
                 $d++;
             }
             $t = (abs($d) > 0) ? ($d - 25569) * 86400 + round($t * 86400) : round($t * 86400);
+            // PHP_INT_MAX rounds up to 2^63 as a double on 64-bit platforms.
+            if (!is_finite($t) || $t < PHP_INT_MIN || $t >= -(float)PHP_INT_MIN) {
+                return null;
+            }
         }
         elseif (preg_match('/^[\d\.\-\/:\s]+$/', $excelDateTime)) {
             if ($this->timezone !== 'UTC') {
@@ -364,11 +374,10 @@ abstract class AbstractBook implements InterfaceBookReader
             }
         }
         else {
-            // string is not a date
-            $t = 0;
+            return null;
         }
 
-        return (int)$t;
+        return $t === false ? null : (int)$t;
     }
 
     /**

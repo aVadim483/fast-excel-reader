@@ -303,13 +303,13 @@ class Sheet extends AbstractSheet
                 }
                 elseif ($this->excel->getDateFormatter() === false) {
                     if ($attributeT !== 's' && is_numeric($cellValue)) {
-                        $value = $this->excel->timestamp($cellValue);
+                        $value = $this->excel->tryTimestamp($cellValue) ?? $originalValue;
                     }
                     else {
                         $value = $originalValue;
                     }
                 }
-                elseif (($timestamp = $this->excel->timestamp($cellValue))) {
+                elseif (($timestamp = $this->excel->tryTimestamp($cellValue)) !== null) {
                     // Value is a date and non-empty
                     $value = $this->excel->formatDate($timestamp, null, $styleIdx);
                     $dataType = 'date';
@@ -344,6 +344,11 @@ class Sheet extends AbstractSheet
                         }
                         elseif (strlen($value) > 2 && !($value[0] === '0' && $value[1] !== '.') && false !== $castedValue = filter_var($value, FILTER_VALIDATE_FLOAT)) {
                             $value = $castedValue;
+                            $dataType = 'number';
+                        }
+                        // The leading-zero guard skips 0E+00 and PHP can reject 0e-5.
+                        elseif (preg_match('/^[+-]?0(?:\.0*)?[Ee][+-]?\d+$/D', $value)) {
+                            $value = 0.0;
                             $dataType = 'number';
                         }
                         /*
@@ -2048,8 +2053,9 @@ class Sheet extends AbstractSheet
             if ($xmlReader->nodeType === \XMLReader::ELEMENT) {
                 // Extract column width
                 if ($xmlReader->name === 'col') {
-                    $min = (int)$xmlReader->getAttribute('min');
-                    $max = (int)$xmlReader->getAttribute('max');
+                    // XLSX column ranges are untrusted. Limit expansion to valid columns.
+                    $min = max(1, (int)$xmlReader->getAttribute('min'));
+                    $max = min(Helper::EXCEL_2007_MAX_COL, (int)$xmlReader->getAttribute('max'));
                     $width = (float)$xmlReader->getAttribute('width');
 
                     for ($i = $min; $i <= $max; $i++) {

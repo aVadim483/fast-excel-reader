@@ -647,14 +647,8 @@ class XlsSheet extends AbstractSheet
             if ($formatType === 'd' || $formatType === 'date') {
                 $dataType = 'date';
                 $formatter = $this->excel->getDateFormatter();
-                if ($formatter === null) {
-                    // dates are left as the original serial value
-                }
-                elseif ($formatter === false) {
-                    $value = $this->excel->timestamp($value);
-                }
-                elseif ($timestamp = $this->excel->timestamp($value)) {
-                    $value = $this->excel->formatDate($timestamp, null, $styleIdx);
+                if ($formatter !== null && ($timestamp = $this->excel->tryTimestamp($value)) !== null) {
+                    $value = $formatter === false ? $timestamp : $this->excel->formatDate($timestamp, null, $styleIdx);
                 }
             }
             elseif ($formatType === 'string') {

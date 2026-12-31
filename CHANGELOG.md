@@ -10,6 +10,19 @@ All notable changes to this project are documented in this file.
 This file starts at version 3.2.0; for earlier history see the
 [releases page](https://github.com/aVadim483/fast-excel-reader/releases).
 
+## 5.1.2 — 2026-12-31
+
+### Fixed
+
+* XLSX column width ranges are limited to columns A–XFD, even when a file
+  declares a larger range. This also applies when reading row heights.
+* XLSX and XLS date formatters now handle 1 January 1970 at midnight UTC
+  correctly, including custom formatters that receive timestamp `0`.
+* XLSX and XLS readers preserve the original cell value when a date would
+  overflow the PHP integer timestamp range.
+* XLSX numeric cells containing zero in scientific notation, such as `0E+00`
+  or `0e-5`, now return a number. Text cells keep their original content.
+
 ## 5.1.1 — 2026-12-31
 
 ### Fixed
