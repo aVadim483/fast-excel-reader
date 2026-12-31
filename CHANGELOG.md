@@ -10,6 +10,16 @@ All notable changes to this project are documented in this file.
 This file starts at version 3.2.0; for earlier history see the
 [releases page](https://github.com/aVadim483/fast-excel-reader/releases).
 
+## 5.1.1 — 2026-12-31
+
+### Fixed
+
+* XLSX and XLS readers now keep numeric values such as `12.5` with the format
+  `0.00" mm"` instead of converting them to dates. Thanks to @ScrolListry
+  for [#54](https://github.com/aVadim483/fast-excel-reader/pull/54).
+* Locale-prefixed dates such as `[$-409]d;0` remain dates when later sections
+  contain numeric placeholders. The locale check also recognizes `General` in any case.
+
 ## 5.1.0 — 2026-12-07
 
 ### Added
